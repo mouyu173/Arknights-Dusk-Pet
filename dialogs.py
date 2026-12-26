@@ -557,6 +557,9 @@ class SettingsDialog(QDialog):
         self.fullscreen_check = QCheckBox("全屏应用时自动隐藏")
         self.fullscreen_check.setChecked(bool(settings.get("auto_hide_fullscreen", False)))
         form.addRow(self.fullscreen_check)
+        self.auto_update_check = QCheckBox("自动检查更新（每天一次）")
+        self.auto_update_check.setChecked(bool(settings.get("auto_update_check", True)))
+        form.addRow(self.auto_update_check)
 
         # 手动指定窗口坐标（多显示器 / 分辨率不一致时很有用）
         _px = self._pet.settings.get("pos_x") if hasattr(self, "_pet") else None
@@ -630,6 +633,7 @@ class SettingsDialog(QDialog):
             "chat_model": self.chat_model.text().strip(),
             "subtitle_size": self.subtitle_size_spin.value(),
             "auto_hide_fullscreen": self.fullscreen_check.isChecked(),
+            "auto_update_check": self.auto_update_check.isChecked(),
             "pos_x": self.pos_x_spin.value(),
             "pos_y": self.pos_y_spin.value(),
             "max_fps": self.fps_combo.currentData(),

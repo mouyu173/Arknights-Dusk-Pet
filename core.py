@@ -321,6 +321,7 @@ DEFAULT_SETTINGS = {
     "voice_enabled": False,
     "voice_language": "中文",
     "voice_volume": 100,
+    "auto_update_check": True,
     "birthday": "",
     "player_name": "",
     "name_style": "Dr.",

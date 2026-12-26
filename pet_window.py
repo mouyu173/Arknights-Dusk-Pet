@@ -1,5 +1,5 @@
 # PetWindow - main desktop pet window
-import os, sys, json, random, datetime, time, math, ctypes
+import os, sys, json, random, datetime, time, math, ctypes, threading
 from ctypes import wintypes
 from PySide6.QtCore import Qt, QTimer, QPoint, QRect, QRectF, QUrl, Signal
 from PySide6.QtGui import QAction, QActionGroup, QColor, QFontMetrics, QGuiApplication, QIcon, QImage, QPainter
@@ -14,6 +14,7 @@ from PIL import Image as PILImage
 from spine38.pet_engine import SpinePet, STATE_MAP, CHAR_SCALE
 from summon import SummonManager
 import window_support as _window_support
+import updater as _updater
 # 多宠物: 应用当前宠物的 manifest
 import core as _core
 from pet_meta import apply_pet_models as _apply_pet_models
@@ -118,6 +119,14 @@ class PetWindow(QWidget):
         self._window_support = None
         self._support_bounds_cache = {}
         self._window_bounce_px = 0.0
+        self.auto_update_check = bool(self.settings.get("auto_update_check", True))
+        self._update_busy = False
+        self._update_check_result = None
+        self._update_check_manual = False
+        self._update_download_result = None
+        self._update_progress = None
+        self._update_progress_dialog = None
+        self._update_manifest = None
         self.speed = float(
             pet_state.get("speed", self.settings.get("speed", 1.0))
         )
@@ -301,6 +310,18 @@ class PetWindow(QWidget):
         self.window_support_timer.setInterval(120)
         self.window_support_timer.timeout.connect(self._poll_window_support)
         self.window_support_timer.start()
+
+        # 自动更新：启动后后台检查一次，之后每24小时一次；结果由GUI线程消费。
+        self.update_poll_timer = QTimer(self)
+        self.update_poll_timer.setInterval(200)
+        self.update_poll_timer.timeout.connect(self._poll_update_events)
+        self.update_poll_timer.start()
+        self.update_daily_timer = QTimer(self)
+        self.update_daily_timer.setInterval(24 * 3600 * 1000)
+        self.update_daily_timer.timeout.connect(lambda: self._start_update_check(False))
+        self.update_daily_timer.start()
+        if self.auto_update_check:
+            QTimer.singleShot(6000, lambda: self._start_update_check(False))
 
         self.proactive_timer = QTimer(self)
         self.proactive_timer.setSingleShot(True)
@@ -3100,6 +3121,140 @@ class PetWindow(QWidget):
         if self.manual_hidden:
             return
 
+    def _start_update_check(self, manual=False):
+        if not manual and not getattr(self, "auto_update_check", True):
+            return
+        if getattr(self, "_update_busy", False):
+            if manual:
+                QMessageBox.information(self, "检查更新", "正在处理更新，请稍候。")
+            return
+        self._update_busy = True
+        self._update_check_manual = bool(manual)
+        self._update_check_result = None
+
+        def work():
+            try:
+                res = _updater.check_for_update()
+            except Exception as e:
+                res = {"ok": False, "error": str(e)[:240]}
+            self._update_check_result = res
+
+        threading.Thread(target=work, daemon=True, name="DuskPetUpdateCheck").start()
+
+    def _poll_update_events(self):
+        """GUI线程消费后台检查/下载结果并更新进度。"""
+        try:
+            prog = getattr(self, "_update_progress", None)
+            dlg = getattr(self, "_update_progress_dialog", None)
+            if prog and dlg is not None:
+                done, total = prog
+                dlg.setValue(int(done * 100 / max(1, total)))
+            res = self._update_check_result
+            if res is not None:
+                self._update_check_result = None
+                self._update_busy = False
+                manual = bool(getattr(self, "_update_check_manual", False))
+                if not res.get("ok"):
+                    if manual:
+                        QMessageBox.warning(self, "检查更新", "检查更新失败：" + str(res.get("error", "")))
+                elif res.get("update") is None:
+                    if manual:
+                        QMessageBox.information(self, "检查更新", f"当前已是最新版本（v{res.get('current', _updater.APP_VERSION)}）。")
+                else:
+                    self._offer_update(res["update"])
+            done = self._update_download_result
+            if done is not None:
+                self._update_download_result = None
+                self._update_busy = False
+                self._update_progress = None
+                dlg = self._update_progress_dialog
+                self._update_progress_dialog = None
+                if dlg is not None:
+                    try:
+                        dlg.close()
+                    except Exception:
+                        pass
+                if not done.get("ok"):
+                    QMessageBox.warning(self, "更新失败", "下载或校验新版本失败：\n" + str(done.get("error", "")))
+                else:
+                    self._confirm_install_update(done["manifest"], done["stage"])
+        except Exception:
+            pass
+
+    def _offer_update(self, manifest):
+        ver = manifest.get("version", "")
+        notes = manifest.get("notes", "").strip()
+        size_mb = manifest.get("size", 0) / (1024 * 1024)
+        text = f"发现新版本 v{ver}（当前 v{_updater.APP_VERSION}）。\n大小：{size_mb:.1f} MB\n"
+        if notes:
+            text += "\n更新说明：\n" + notes
+        text += "\n是否下载并更新？更新时会先退出桌宠，安装后自动重启。"
+        if QMessageBox.question(self, "发现新版本", text,
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes:
+            self._start_update_download(manifest)
+
+    def _start_update_download(self, manifest):
+        if getattr(self, "_update_busy", False):
+            return
+        if not getattr(sys, "frozen", False):
+            QMessageBox.information(self, "发现新版本",
+                                    f"发现新版本 v{manifest.get('version', '')}。\n当前是源码运行模式，自动安装仅对打包版 exe 生效。")
+            return
+        self._update_busy = True
+        self._update_download_result = None
+        self._update_progress = (0, int(manifest.get("size", 1)))
+        self._update_progress_dialog = None
+        try:
+            from PySide6.QtWidgets import QProgressDialog
+            dlg = QProgressDialog("正在下载新版本…", "", 0, 100, self)
+            dlg.setWindowTitle("DuskPet 更新")
+            dlg.setWindowModality(Qt.NonModal)
+            dlg.setMinimumDuration(0)
+            dlg.setCancelButton(None)
+            dlg.setValue(0)
+            dlg.show()
+            self._update_progress_dialog = dlg
+        except Exception:
+            pass
+        install_dir = os.path.dirname(os.path.abspath(sys.executable))
+
+        def work():
+            try:
+                zip_path = _updater.download_update(
+                    manifest, lambda done, total: setattr(self, "_update_progress", (done, total)))
+                stage = _updater.extract_update(zip_path, manifest["version"], install_dir)
+                self._update_download_result = {"ok": True, "stage": stage, "manifest": manifest}
+            except Exception as e:
+                self._update_download_result = {"ok": False, "error": str(e)[:240]}
+
+        threading.Thread(target=work, daemon=True, name="DuskPetUpdateDownload").start()
+
+    def _confirm_install_update(self, manifest, stage):
+        ver = manifest.get("version", "")
+        ans = QMessageBox.question(
+            self, "安装更新",
+            f"新版本 v{ver} 已下载并通过校验。\n现在退出桌宠并安装吗？\n\n"
+            "将保留 settings.json、聊天记录、记忆和日志。",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+        if ans != QMessageBox.Yes:
+            return
+        try:
+            install_dir = os.path.dirname(os.path.abspath(sys.executable))
+            _updater.launch_update_helper(stage, install_dir, os.getpid(), ver)
+        except Exception as e:
+            QMessageBox.warning(self, "更新失败", "无法启动更新程序：\n" + str(e))
+            return
+        try:
+            self.save_position()
+        except Exception:
+            pass
+        try:
+            if getattr(self, "tray", None) is not None:
+                self.tray.hide()
+        except Exception:
+            pass
+        QTimer.singleShot(150, QApplication.instance().quit)
+
     def setup_tray(self):
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
@@ -3124,6 +3279,8 @@ class PetWindow(QWidget):
         quit_action = QAction("关闭", self, triggered=self.quit_pet)
         self.tray_menu.addAction(self.tray_show_action)
         self.tray_menu.addAction(auto_action)
+        update_action = QAction("检查更新", self, triggered=lambda: self._start_update_check(True))
+        self.tray_menu.addAction(update_action)
         self.tray_menu.addSeparator()
         self.tray_menu.addAction(quit_action)
         self.tray.setContextMenu(self.tray_menu)
@@ -3259,6 +3416,11 @@ class PetWindow(QWidget):
         if "summon_auto" in data:
             self.summons.set_auto(bool(data["summon_auto"]))
         self.auto_hide_fullscreen = bool(data["auto_hide_fullscreen"])
+        _old_auto_update = getattr(self, "auto_update_check", True)
+        if "auto_update_check" in data:
+            self.auto_update_check = bool(data["auto_update_check"])
+            if self.auto_update_check and not _old_auto_update:
+                QTimer.singleShot(1000, lambda: self._start_update_check(False))
         was_voice_off = not self.voice_enabled
         old_voice_volume = getattr(self, "voice_volume", 100)
         self.voice_enabled = bool(data["voice_enabled"])
