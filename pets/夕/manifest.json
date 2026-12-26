@@ -1,0 +1,236 @@
+{
+  "fps": 120,
+  "size": 1000,
+  "states": {
+    "idle": {
+      "count": 234,
+      "size": [
+        1000,
+        1000
+      ],
+      "format": "webp"
+    },
+    "interact": {
+      "count": 223,
+      "size": [
+        1000,
+        1000
+      ],
+      "format": "webp"
+    },
+    "move": {
+      "count": 54,
+      "size": [
+        1000,
+        1000
+      ],
+      "format": "webp"
+    },
+    "sit": {
+      "count": 155,
+      "size": [
+        1000,
+        1000
+      ],
+      "format": "webp"
+    },
+    "sleep": {
+      "count": 155,
+      "size": [
+        1000,
+        1000
+      ],
+      "format": "webp"
+    },
+    "special": {
+      "count": 2360,
+      "fps": 60,
+      "size": [
+        1000,
+        1000
+      ],
+      "format": "webp"
+    },
+    "fly_begin": {
+      "count": 60,
+      "fps": 120,
+      "size": [
+        1000,
+        1000
+      ],
+      "format": "webp"
+    },
+    "fly": {
+      "count": 60,
+      "fps": 120,
+      "size": [
+        1000,
+        1000
+      ],
+      "format": "webp"
+    },
+    "fly_end": {
+      "count": 60,
+      "fps": 120,
+      "size": [
+        1000,
+        1000
+      ],
+      "format": "webp"
+    },
+    "fly_idle": {
+      "count": 60,
+      "fps": 120,
+      "size": [
+        1000,
+        1000
+      ],
+      "format": "webp"
+    },
+    "fly_loop": {
+      "count": 60,
+      "fps": 120,
+      "size": [
+        1000,
+        1000
+      ],
+      "format": "webp"
+    },
+    "fly_combat": {
+      "count": 60,
+      "fps": 120,
+      "size": [
+        1000,
+        1000
+      ],
+      "format": "webp"
+    },
+    "fly_restart": {
+      "count": 60,
+      "fps": 120,
+      "size": [
+        1000,
+        1000
+      ],
+      "format": "webp"
+    }
+  },
+  "name": "夕",
+  "appellation": "Dusk",
+  "display_name": "夕 · 0011制造/XII",
+  "models": {
+    "build": "build_char_2015_dusk_nian#12",
+    "front": "char_2015_dusk_nian#12",
+    "back": "char_2015_dusk_nian#12"
+  },
+  "state_map": {
+    "idle": [
+      "build",
+      "Relax"
+    ],
+    "interact": [
+      "build",
+      "Interact"
+    ],
+    "move": [
+      "build",
+      "Move"
+    ],
+    "sit": [
+      "build",
+      "Sit"
+    ],
+    "sleep": [
+      "build",
+      "Sleep"
+    ],
+    "special": [
+      "build",
+      "Special"
+    ],
+    "default": [
+      "build",
+      "Default"
+    ],
+    "illust_idle": [
+      "front",
+      "Idle"
+    ],
+    "illust_interact": [
+      "front",
+      "Interact"
+    ],
+    "illust_special": [
+      "front",
+      "Special"
+    ],
+    "fly_begin": [
+      "build",
+      "Move"
+    ],
+    "fly": [
+      "build",
+      "Move"
+    ],
+    "fly_end": [
+      "build",
+      "Move"
+    ],
+    "fly_idle": [
+      "build",
+      "Move"
+    ],
+    "fly_loop": [
+      "build",
+      "Move"
+    ],
+    "fly_combat": [
+      "build",
+      "Move"
+    ],
+    "fly_restart": [
+      "build",
+      "Move"
+    ]
+  },
+  "capabilities": {
+    "combat": false,
+    "skills": false,
+    "fly": false,
+    "view_switch": false
+  },
+  "voice": {
+    "cn": "voice_cn",
+    "jp": "voice_custom"
+  },
+  "voice_lines": {},
+  "skill": "dusk.md",
+  "ground_offset_px": 95,
+  "edge_margin_px": 125,
+  "skins": {
+    "qingyuyan": {
+      "name": "青玉砚",
+      "build": "build_char_2015_dusk_nian#12",
+      "fit_scale": 1.117,
+      "ground_gap_px": 81.0,
+      "layout_anchor": {"x": -143.1698, "y": -139.9035},
+      "walk_base_px_s": 59.648
+    },
+    "ranchenyan": {
+      "name": "染尘烟",
+      "build": "build_char_2015_dusk_nian#7",
+      "fit": "animation",
+      "ground_gap_px": 80.0,
+      "walk_base_px_s": 66.5,
+      "layout_anchor": {"x": -858.2077, "y": -368.6314}
+    },
+    "default": {
+      "name": "原皮",
+      "build": "build_char_2015_dusk",
+      "fit": "animation",
+      "ground_gap_px": 81.0,
+      "walk_base_px_s": 66.6,
+      "layout_anchor": {"x": -807.0076, "y": -148.008}
+    }
+  }
+}

@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local runtime/user data
+settings.json
+chat_history.json
+operator_chats.json
+memory.json
+pet_error.log
+
+# Build and local files
+/build/
+/dist/
+*.log
+*.zip
+*.exe
+*.bak
+*.bak_*
+*.tmp
+.DS_Store
+Thumbs.db
